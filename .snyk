@@ -1,0 +1,144 @@
+# Snyk (https://snyk.io) policy file
+#
+# Documented risk-acceptance for CRITICAL/HIGH findings that have NO upstream
+# version fix available (Task 6 of sec/remediate-critical-high). Every entry is
+# scoped to a security-sensitive or deep-transitive path that cannot be safely
+# code-mitigated in this pass; each carries an expiry so it resurfaces for review.
+# Re-evaluate when the upstream packages ship real published fixes.
+version: v1.25.0
+ignore:
+  # ---------------------------------------------------------------------------
+  # expr-eval -- Prototype Pollution (CRITICAL x2)
+  # Transitive ONLY (no direct require; pulled via langchain). Upstream states
+  # "There is no fixed version for expr-eval". In our usage the expr-eval parser
+  # is reached only through langchain internals and is not fed untrusted,
+  # attacker-controlled expression strings. Replace with a maintained fork
+  # (expr-eval-fork) or drop the langchain feature that pulls it when feasible.
+  # ---------------------------------------------------------------------------
+  SNYK-JS-EXPREVAL-13508636:
+    - '*':
+        reason: >-
+          No upstream fix (Snyk: "There is no fixed version for expr-eval").
+          Transitive via langchain only; no direct require in server/collector
+          and untrusted input does not reach its parser in our usage. Tracked
+          for replacement (expr-eval-fork) / langchain dependency removal.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-JS-EXPREVAL-13833679:
+    - '*':
+        reason: >-
+          No upstream fix (Snyk: "There is no fixed version for expr-eval").
+          Transitive via langchain only; no direct require in server/collector
+          and untrusted input does not reach its parser in our usage. Tracked
+          for replacement (expr-eval-fork) / langchain dependency removal.
+        expires: 2026-12-15T00:00:00.000Z
+
+  # ---------------------------------------------------------------------------
+  # ip -- Server-Side Request Forgery / address mis-categorization (HIGH x2)
+  # DIRECT dep in server/package.json ("ip": "^2.0.1"). No fixed version
+  # upstream. Sole consumer is server/models/mobileDevice.js which calls only
+  # ip.address() (local interface lookup) and ONLY in non-production to build a
+  # dev mobile connection URL. The vulnerable surface (ip.isPublic/isPrivate
+  # categorization used for SSRF guards) is NOT used here, so real exposure is
+  # minimal. FOLLOW-UP: replace 'ip' with 'ipaddr.js' once the SSRF/dev-URL path
+  # can be tested -- intentionally deferred (out of scope for this automated pass).
+  # ---------------------------------------------------------------------------
+  SNYK-JS-IP-12704893:
+    - '*':
+        reason: >-
+          No upstream fix for 'ip'. Direct dep but only consumer
+          (server/models/mobileDevice.js) calls ip.address() in non-production
+          dev mode; vulnerable address-categorization APIs are not used. Tracked
+          to migrate to ipaddr.js with SSRF-path testing in a follow-up.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-JS-IP-12761655:
+    - '*':
+        reason: >-
+          No upstream fix for 'ip'. Direct dep but only consumer
+          (server/models/mobileDevice.js) calls ip.address() in non-production
+          dev mode; vulnerable address-categorization APIs are not used. Tracked
+          to migrate to ipaddr.js with SSRF-path testing in a follow-up.
+        expires: 2026-12-15T00:00:00.000Z
+
+  # ---------------------------------------------------------------------------
+  # image-size -- Denial of Service / infinite loop (HIGH x3)
+  # Transitive only (no direct dep; dynamic import in the docx create-files agent
+  # plugin: server/.../create-files/docx/utils.js getImageSize on fetched image
+  # buffers). Upstream: "There is no fixed version for image-size". Parsing here
+  # is for agent-generated documents; a malformed image causes a hang, not RCE.
+  # Re-evaluate when image-size ships a fix or the parser is sandboxed/timeouts added.
+  # ---------------------------------------------------------------------------
+  SNYK-JS-IMAGESIZE-17295814:
+    - '*':
+        reason: >-
+          No upstream fix for image-size (DoS/infinite loop). Transitive only;
+          used via dynamic import in the docx create-files agent plugin to read
+          dimensions of fetched images. Impact limited to a parser hang in an
+          agent feature. Tracked pending upstream fix / parse timeout guard.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-JS-IMAGESIZE-17295816:
+    - '*':
+        reason: >-
+          No upstream fix for image-size (DoS/infinite loop). Transitive only;
+          used via dynamic import in the docx create-files agent plugin to read
+          dimensions of fetched images. Impact limited to a parser hang in an
+          agent feature. Tracked pending upstream fix / parse timeout guard.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-JS-IMAGESIZE-9634164:
+    - '*':
+        reason: >-
+          No upstream fix for image-size (DoS/infinite loop, fix-bypass).
+          Transitive only; used via dynamic import in the docx create-files agent
+          plugin to read dimensions of fetched images. Impact limited to a parser
+          hang in an agent feature. Tracked pending upstream fix / parse timeout guard.
+        expires: 2026-12-15T00:00:00.000Z
+
+  # ---------------------------------------------------------------------------
+  # xlsx (SheetJS) -- ReDoS / Denial of Service (HIGH)
+  # Transitive in the COLLECTOR via node-xlsx@^0.24.0 (direct dep in
+  # collector/package.json) -> xlsx pinned to the SheetJS CDN tarball. The npm
+  # 'xlsx' package is unmaintained; the only fix lives on SheetJS's own CDN
+  # (Snyk: "A fix was pushed into master but not yet published"). This DOES sit
+  # on an untrusted path (parsing uploaded .xls/.xlsx documents during ingestion),
+  # so this risk-acceptance is the weakest of the set. FOLLOW-UP: pin node-xlsx's
+  # xlsx to a newer SheetJS CDN build, or move spreadsheet parsing to exceljs.
+  # ---------------------------------------------------------------------------
+  SNYK-JS-XLSX-6252523:
+    - '*':
+        reason: >-
+          No published npm fix for xlsx/SheetJS (fix is CDN-only, unpublished).
+          Transitive via node-xlsx in the collector for parsing uploaded
+          spreadsheets. Untrusted-input path -- highest residual risk in this
+          policy. Tracked to bump the SheetJS CDN build or migrate to exceljs.
+        expires: 2026-12-15T00:00:00.000Z
+
+  # ---------------------------------------------------------------------------
+  # lodash -- Arbitrary Code Injection (HIGH)
+  # Snyk lists fix "4.18.1" which is NOT published on npm (lodash's real latest
+  # is 4.17.21), so there is effectively no installable fix. Present only
+  # transitively (no direct require; the only first-party usage is in a test
+  # file). The ACI vector requires lodash.template with attacker-controlled
+  # options, which our code does not invoke. Re-evaluate if a real fix publishes.
+  # ---------------------------------------------------------------------------
+  SNYK-JS-LODASH-15869625:
+    - '*':
+        reason: >-
+          No installable fix -- Snyk's "4.18.1" is unpublished on npm (latest is
+          4.17.21). lodash is transitive only (first-party use is a test file);
+          the ACI vector (lodash.template w/ attacker-controlled options) is not
+          used in our code. Tracked pending a real published lodash fix.
+        expires: 2026-12-15T00:00:00.000Z
+
+  # ---------------------------------------------------------------------------
+  # lodash-es -- Arbitrary Code Injection (HIGH)
+  # Same situation as lodash: Snyk's fix "4.18.1" is not published on npm.
+  # Transitive in the server (no direct require). The ACI vector is not reachable
+  # via our usage. Re-evaluate if a real fix publishes.
+  # ---------------------------------------------------------------------------
+  SNYK-JS-LODASHES-15869627:
+    - '*':
+        reason: >-
+          No installable fix -- Snyk's "4.18.1" is unpublished on npm. lodash-es
+          is transitive in the server with no direct require; the ACI vector is
+          not reachable in our usage. Tracked pending a real published fix.
+        expires: 2026-12-15T00:00:00.000Z
+patch: {}
