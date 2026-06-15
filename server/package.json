@@ -106,7 +106,19 @@
   },
   "resolutions": {
     "**/graphql-request/form-data": "3.0.4",
-    "form-data": "4.0.4"
+    "form-data": "4.0.4",
+    "axios": "^1.15.2",
+    "convict": "^6.2.5",
+    "fast-xml-parser": "^5.3.4",
+    "@grpc/grpc-js": "^1.14.4",
+    "fast-uri": "^3.1.2",
+    "follow-redirects": "^1.16.0",
+    "jws": "^4.0.1",
+    "ajv": "^8.18.0",
+    "tmp": "^0.2.6",
+    "undici": "^6.21.1",
+    "**/express/path-to-regexp": "0.1.13",
+    "path-to-regexp": "^8.4.0"
   },
   "devDependencies": {
     "@eslint/js": "9",
