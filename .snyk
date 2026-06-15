@@ -141,4 +141,23 @@ ignore:
           is transitive in the server with no direct require; the ACI vector is
           not reachable in our usage. Tracked pending a real published fix.
         expires: 2026-12-15T00:00:00.000Z
+
+  # ---------------------------------------------------------------------------
+  # @langchain/core -- Deserialization of Untrusted Data (CRITICAL)
+  # No in-range fix: @langchain/core is constrained <0.3.0 by its parents
+  # (langchain / @langchain/community / @langchain/openai / @langchain/textsplitters)
+  # while the fix is 0.3.80. Resolving requires a langchain 0.2->0.3 (and
+  # langchain@0.1.36->0.3.x) major upgrade, which is tracked separately and is
+  # out of scope for this remediation pass. The untrusted-deserialization vector
+  # (toJSON / load with secretsFromEnv) is not reached via our loaders in current usage.
+  # ---------------------------------------------------------------------------
+  SNYK-JS-LANGCHAINCORE-14563113:
+    - '*':
+        reason: >-
+          No in-range fix: @langchain/core is constrained <0.3.0 by
+          langchain/@langchain/community/@langchain/openai/@langchain/textsplitters,
+          but the fix is 0.3.80. Requires a langchain 0.2->0.3 (and
+          langchain@0.1.36->0.3.x) major upgrade, tracked separately. Untrusted
+          deserialization input is not reached via our loaders in current usage.
+        expires: 2026-12-15T00:00:00.000Z
 patch: {}
