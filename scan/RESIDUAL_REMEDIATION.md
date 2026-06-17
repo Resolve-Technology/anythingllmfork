@@ -27,13 +27,18 @@ verified against the **production** tree (`yarn install --production` prunes dev
 | `minimatch` | 3.1.2 | 3.1.5 / 5.1.9 | 2 high | fixed via `yarn upgrade` (in-range bump, no resolution) |
 | `brace-expansion` | 1.1.11 | 1.1.13 | 1 high | global v1 pin; `minimatch@5` now shares 1.1.13 (1.x↔2.x API-compatible — **smoke-test archive/zip**) |
 
-**Deferred:** `langsmith` (1 high, fix `0.6.0`) — forcing it under `langchain@0.1.36` would very likely
-break LLM features at import time. Grouped with the langchain migration (Bucket C).
+**`langsmith` (1 high, `SNYK-JS-LANGSMITH-16658749` / CVE-2026-45134) — risk-accepted in `.snyk`.**
+Fix is `0.6.0`, which needs `@langchain/core@0.3.x`; forcing it under `langchain@0.1.36` would very
+likely break LLM features at import time. Not exploitable here — the vulnerable path is
+`client.pullPrompt` of untrusted LangSmith Hub prompts by `owner/name`, and there is **no** first-party
+`langsmith` / `pullPrompt` / `LANGCHAIN_TRACING` usage in server or collector (it's a transitive
+telemetry client only). Accepted with expiry `2026-12-15`; the real fix lands with the langchain 0.3
+migration (Bucket C).
 
 ## Bucket B — Already accepted, no upstream fix *(scan-config, no code change)*
-`expr-eval ×2` (crit), `ip ×2`, `image-size ×2`, `xlsx`, `lodash`, `lodash-es`, `@langchain/core` (crit)
-are all in `.snyk` (expiry 2026-12-15, reasons populated). They appear here only because the container
-scan didn't apply the policy. To get a clean container report:
+`expr-eval ×2` (crit), `ip ×2`, `image-size ×2`, `xlsx`, `lodash`, `lodash-es`, `@langchain/core` (crit),
+and `langsmith` (high) are all in `.snyk` (expiry 2026-12-15, reasons populated). They appear here only
+because the container scan didn't apply the policy. To get a clean container report:
 
 ```
 snyk container test anything-llm:latest --severity-threshold=high --file=docker/Dockerfile --policy-path=.snyk
@@ -44,7 +49,8 @@ The CI gate already runs `snyk test --severity-threshold=high` (which honors `.s
 ## Bucket C — `@langchain/core` critical (CVE-2025-68665) *(tracked follow-up)*
 Accepted in `.snyk` (commit `f4467b6a`). Real fix = migrating `langchain` 0.1.x/`@langchain/community`
 off the `<0.3.0` line so a patched `@langchain/core` (≥0.3.80) resolves. Server is on `@langchain/core
-0.1.61`, collector on 0.2.36. Pull `langsmith@0.6.0` into this same migration.
+0.1.61`, collector on 0.2.36. `langsmith@0.6.0` (accepted in `.snyk`, see Bucket A) rides along on this
+same migration — it requires `@langchain/core@0.3.x`, so it clears once core moves off `<0.3.0`.
 
 ## Bucket D — Global npm in image *(DONE)*
 `brace-expansion 2.0.2`, `pacote 20.0.1`, `picomatch 4.0.3` ship with the npm bundled in NodeSource

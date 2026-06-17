@@ -160,4 +160,29 @@ ignore:
           langchain@0.1.36->0.3.x) major upgrade, tracked separately. Untrusted
           deserialization input is not reached via our loaders in current usage.
         expires: 2026-12-15T00:00:00.000Z
+
+  # ---------------------------------------------------------------------------
+  # langsmith -- Deserialization of Untrusted Data (HIGH, CVE-2026-45134)
+  # No in-range fix: the fix is langsmith 0.6.0, which expects @langchain/core
+  # 0.3.x as a peer, while the server is pinned to langchain@0.1.36 /
+  # @langchain/core@0.1.61 (the same <0.3.0 constraint behind the accepted
+  # @langchain/core critical above). Forcing 0.6.0 under langchain@0.1.36 risks
+  # breaking LLM orchestration at import time. The vuln is only exploitable when
+  # the app pulls LangSmith Hub prompts by owner/name (client.pullPrompt) from
+  # untrusted accounts -- there is NO first-party langsmith/pullPrompt/hub.pull
+  # or LANGCHAIN_TRACING usage in server or collector, so the vulnerable path is
+  # unreachable. Pulled in only as a transitive telemetry client of
+  # @langchain/core. Resolves with the langchain 0.1/0.2 -> 0.3 migration that
+  # is already tracked (same follow-up as the @langchain/core critical).
+  # ---------------------------------------------------------------------------
+  SNYK-JS-LANGSMITH-16658749:
+    - '*':
+        reason: >-
+          No in-range fix: fix is langsmith 0.6.0 which needs @langchain/core
+          0.3.x, but the stack is pinned <0.3.0 (langchain@0.1.36). Vulnerable
+          path (client.pullPrompt of untrusted LangSmith Hub prompts) is not
+          used -- no first-party langsmith/pullPrompt/tracing usage; it is a
+          transitive telemetry client only. Resolves with the langchain 0.3
+          migration tracked alongside the @langchain/core critical.
+        expires: 2026-12-15T00:00:00.000Z
 patch: {}
