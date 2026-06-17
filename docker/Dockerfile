@@ -26,6 +26,8 @@ RUN DEBIAN_FRONTEND=noninteractive apt-get update && \
     apt-get update && \
     # Install node and yarn
     apt-get install -yq --no-install-recommends nodejs && \
+    # Bump bundled npm to patch global pacote/picomatch/brace-expansion CVEs in /usr/lib/node_modules
+    npm install -g npm@latest && \
     curl -LO https://github.com/yarnpkg/yarn/releases/download/v1.22.19/yarn_1.22.19_all.deb \
         && dpkg -i yarn_1.22.19_all.deb \
         && rm yarn_1.22.19_all.deb && \
@@ -95,6 +97,8 @@ RUN DEBIAN_FRONTEND=noninteractive apt-get update && \
     apt-get update && \
     # Install node and yarn
     apt-get install -yq --no-install-recommends nodejs && \
+    # Bump bundled npm to patch global pacote/picomatch/brace-expansion CVEs in /usr/lib/node_modules
+    npm install -g npm@latest && \
     curl -LO https://github.com/yarnpkg/yarn/releases/download/v1.22.19/yarn_1.22.19_all.deb \
         && dpkg -i yarn_1.22.19_all.deb \
         && rm yarn_1.22.19_all.deb && \
