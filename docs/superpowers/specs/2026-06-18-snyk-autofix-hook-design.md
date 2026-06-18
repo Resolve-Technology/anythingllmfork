@@ -6,9 +6,11 @@ Branch: sec/remediate-critical-high
 ## Goal
 
 After every commit, build the AnythingLLM Docker image, run a Snyk container
-scan, and — if unaccepted HIGH/CRITICAL vulnerabilities are found — run a
-headless Claude review/fix loop that keeps fixing and re-scanning until the scan
-is clean (or a safety cap is reached). Fixes are auto-committed.
+scan, and — if unaccepted vulnerabilities at or above the configured severity
+floor are found — run a headless Claude review/fix loop that keeps fixing and
+re-scanning until the scan is clean (or a safety cap is reached). Fixes are
+auto-committed. The severity floor defaults to **medium** (covers
+medium + high + critical); override with `SNYK_AUTOFIX_SEVERITY`.
 
 ## Decisions
 
@@ -76,7 +78,7 @@ not inside Docker — no Prisma/env setup needed for unit tests.
 
 ## Claude fix prompt (summary)
 
-Read `scan/snyk-container.json`; for each unaccepted HIGH/CRITICAL vuln apply the
+Read `scan/snyk-container.json`; for each unaccepted vuln (medium and above) apply the
 upstream fix (bump the dependency per Snyk `fixedIn`/`upgradePath`) where one
 exists; where none exists, add a documented `.snyk` ignore matching the existing
 file's format (id, reason, ~6-month expiry). Do not run `git commit` — the runner

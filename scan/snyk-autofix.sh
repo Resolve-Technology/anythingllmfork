@@ -2,8 +2,9 @@
 # ─────────────────────────────────────────────────────────────────────────────
 # Snyk container scan + headless Claude autofix loop.
 #
-# Runs scan/docker-snyk-scan.sh; if unaccepted HIGH/CRITICAL vulnerabilities are
-# found, invokes `claude -p` (headless) to fix them AND write focused jest
+# Runs scan/docker-snyk-scan.sh; if unaccepted vulnerabilities at or above the
+# configured severity floor (default: medium) are found, invokes `claude -p`
+# (headless) to fix them AND write focused jest
 # regression tests for every dependency it changes. The new/affected tests are
 # run as a gate BEFORE committing: if they fail, the jest output is fed back to
 # Claude to fix the regression (within the MAX_ITERS budget); the fix + tests are
@@ -14,7 +15,7 @@
 #   bash scan/snyk-autofix.sh
 #
 # Exit codes:
-#   0  Scan is clean (no unaccepted HIGH/CRITICAL) — possibly after fixes.
+#   0  Scan is clean (no unaccepted findings at severity floor) — possibly after fixes.
 #   1  Budget (MAX_ITERS) exhausted, Claude made no committable change, or the
 #      rectification tests could not be made to pass; findings/changes remain.
 #   2  Snyk auth/network or another non-fixable error; loop aborted.
@@ -23,7 +24,10 @@ set -uo pipefail
 
 # ── Config (override via env) ────────────────────────────────────────────────
 MAX_ITERS="${SNYK_AUTOFIX_MAX_ITERS:-5}"
-SEVERITY="${SNYK_AUTOFIX_SEVERITY:-high}"
+# Lowest severity the loop remediates: low | medium | high | critical. Snyk
+# treats this as a floor, so "medium" covers medium + high + critical. Override
+# with SNYK_AUTOFIX_SEVERITY (e.g. =high to ignore mediums again).
+SEVERITY="${SNYK_AUTOFIX_SEVERITY:-medium}"
 RESULTS="scan/snyk-container.json"
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -119,7 +123,8 @@ commit_fixes() {
 REMEDIATE_PROMPT='You are remediating container security findings for the AnythingLLM repo.
 
 Read the Snyk container scan results at scan/snyk-container.json. It lists the
-unaccepted HIGH/CRITICAL vulnerabilities currently failing the scan.
+unaccepted vulnerabilities currently failing the scan (medium severity and
+above — fix them all, not just the high/critical ones).
 
 For each finding:
 1. If an upstream fix exists (see the Snyk "fixedIn" / "upgradePath" / "nearestFixedInVersion"
@@ -223,7 +228,7 @@ while :; do
 
   case $scan_exit in
     0)
-      log "Scan clean — no unaccepted HIGH/CRITICAL vulnerabilities. Done."
+      log "Scan clean — no unaccepted vulnerabilities at severity≥$SEVERITY. Done."
       exit 0
       ;;
     1)
