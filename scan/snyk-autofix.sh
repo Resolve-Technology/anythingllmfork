@@ -65,12 +65,13 @@ try:
     d = json.load(open(sys.argv[1]))
 except Exception:
     print("ERR"); sys.exit(0)
-if isinstance(d, list):  # multi-project scans
-    n = sum(len(p.get("vulnerabilities", [])) for p in d)
-else:
-    n = d.get("uniqueCount")
-    if n is None:
-        n = len(d.get("vulnerabilities", []))
+def count(o):
+    # Container findings live under applications[].vulnerabilities; OS-level
+    # ones at the top. Sum both so a severity-filtered scan reports accurately.
+    n = len(o.get("vulnerabilities", []))
+    n += sum(len(a.get("vulnerabilities", [])) for a in (o.get("applications") or []))
+    return n
+n = sum(count(p) for p in d) if isinstance(d, list) else count(d)
 print(n)
 PY
 }
@@ -87,10 +88,14 @@ run_scan() {
 # post-commit hook spawned by this commit skips itself.
 commit_fixes() {
   local iter="$1"
-  if [[ -z "$(git status --porcelain)" ]]; then
-    return 1   # nothing changed
+  # Stage only modifications to already-tracked files (dependency manifests,
+  # lockfiles, .snyk, patched sources). Deliberately NOT `git add -A`: that would
+  # sweep in untracked noise (the regenerated scan artifact, stray files) that is
+  # unrelated to the remediation.
+  git add -u
+  if git diff --cached --quiet; then
+    return 1   # nothing staged → Claude made no fix to tracked files
   fi
-  git add -A
   SNYK_AUTOFIX_RUNNING=1 git commit \
     --no-verify \
     -m "fix(security): snyk container autofix (iteration $iter)" \
