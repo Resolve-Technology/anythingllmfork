@@ -13,3 +13,5 @@ yarn.lock
 
 # Snyk container autofix hook: local lock + run logs (scan/snyk-autofix.sh)
 scan/.autofix/
+# Regenerated Snyk scan output (written every run by docker-snyk-scan.sh)
+scan/snyk-container.json
