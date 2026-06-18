@@ -17,6 +17,16 @@ REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || exit 0
 RUNNER="$REPO_ROOT/scan/snyk-autofix.sh"
 [[ -f "$RUNNER" ]] || exit 0
 
+# Skip during history-rewriting operations. post-commit fires for EVERY commit
+# created/replayed by a rebase, merge, cherry-pick, or revert — each would spawn
+# a wasteful full build+scan. Detect the in-progress state markers and bail
+# silently (the scan will run normally on the next ordinary commit).
+for marker in rebase-merge rebase-apply MERGE_HEAD CHERRY_PICK_HEAD REVERT_HEAD; do
+  if [[ -e "$(git rev-parse --git-path "$marker" 2>/dev/null)" ]]; then
+    exit 0
+  fi
+done
+
 # A run (and the fix commits it makes) is already in progress — don't pile on.
 if [[ -d "$REPO_ROOT/scan/.autofix/lock" ]]; then
   exit 0
