@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Builds the AnythingLLM Docker image and runs a Snyk container security scan.
 # Scan results are written to a JSON file (default: scan/snyk-container.json).
-# Exits non-zero if any unaccepted HIGH or CRITICAL vulnerabilities are found.
+# Exits non-zero if any unaccepted vulnerabilities at or above the severity
+# threshold (default: MEDIUM, i.e. medium/high/critical) are found.
 
 set -euo pipefail
 
@@ -12,7 +13,8 @@ Usage:
   $(basename "$0") [OPTIONS] [IMAGE_TAG]
 
 Build the AnythingLLM Docker image and run a Snyk container security scan.
-Exits non-zero if any unaccepted HIGH or CRITICAL vulnerabilities are found.
+Exits non-zero if any unaccepted vulnerabilities at or above the severity
+threshold are found.
 
 Arguments:
   IMAGE_TAG                    Docker image name and tag to build and scan.
@@ -20,7 +22,7 @@ Arguments:
 
 Options:
   -s, --severity-threshold     Minimum severity to fail on: low, medium, high,
-                               critical. Default: high
+                               critical. Default: medium
   -f, --file                   Path to Dockerfile. Default: docker/Dockerfile
   -p, --policy-path            Path to .snyk policy file. Default: .snyk
       --no-policy              Skip loading the .snyk policy file.
@@ -49,7 +51,7 @@ EOF
 
 # ── Configurable defaults ────────────────────────────────────────────────────
 IMAGE_TAG="anything-llm:latest"
-SEVERITY_THRESHOLD="high"
+SEVERITY_THRESHOLD="medium"
 DOCKERFILE="docker/Dockerfile"
 SNYK_POLICY_FILE=".snyk"
 USE_POLICY=true
