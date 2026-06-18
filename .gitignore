@@ -10,3 +10,6 @@ aws_cf_deploy_anything_llm.json
 yarn.lock
 *.bak
 .idea
+
+# Snyk container autofix hook: local lock + run logs (scan/snyk-autofix.sh)
+scan/.autofix/
