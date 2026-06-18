@@ -50,6 +50,30 @@ forever. Guards:
 - `2` snyk auth/network, `3` missing deps, other → abort the loop with a logged
   message (not auto-fixable).
 
+## Test gate (added)
+
+Auto-applied dependency fixes — especially major-version bumps — can pass the
+Snyk scan yet break runtime behavior. So before committing a fix, the runner
+gates it on jest tests:
+
+1. **Remediate:** Claude applies the dep fix/`.snyk` ignore AND writes a focused
+   jest regression test (under `server/__tests__/` or `collector/__tests__/`,
+   following existing conventions) that exercises how this codebase uses each
+   changed dependency, so a breaking change fails the test. Tests are mocked and
+   run offline.
+2. **Gate:** run jest scoped to the new/changed test files (`--runTestsByPath`)
+   plus existing tests related to changed source (`--findRelatedTests`). Output
+   captured to `scan/.autofix/last-test.log`.
+3. **On pass:** commit the fix **and** the tests together, then re-scan.
+4. **On fail:** feed the jest output back to Claude to fix the regression (the
+   upgrade, our code, or a wrong test), re-run the gate. This shares the
+   `MAX_ITERS` budget with remediation (`attempt` counter). Commit only once
+   green; if the budget is exhausted with tests still red, do NOT commit — leave
+   the working tree for manual review and exit 1.
+
+Tests run on the host via `yarn test` (jest 29, root `package.json` `"test"`),
+not inside Docker — no Prisma/env setup needed for unit tests.
+
 ## Claude fix prompt (summary)
 
 Read `scan/snyk-container.json`; for each unaccepted HIGH/CRITICAL vuln apply the
