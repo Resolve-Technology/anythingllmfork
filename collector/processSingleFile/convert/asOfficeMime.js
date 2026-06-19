@@ -17,7 +17,11 @@ async function asOfficeMime({
   console.log(`-- Working ${filename} --`);
   let content = "";
   try {
-    content = await officeParser.parseOfficeAsync(fullFilePath);
+    // officeparser v6 replaced `parseOfficeAsync` (returned a string) with
+    // `parseOffice` which returns an AST; `.toText()` reproduces the old
+    // plain-text extraction behavior.
+    const ast = await officeParser.parseOffice(fullFilePath);
+    content = ast.toText();
   } catch (error) {
     console.error(`Could not parse office or office-like file`, error);
   }

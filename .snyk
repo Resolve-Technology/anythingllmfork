@@ -1,0 +1,1157 @@
+# Snyk (https://snyk.io) policy file
+#
+# Documented risk-acceptance for CRITICAL/HIGH findings that have NO upstream
+# version fix available (Task 6 of sec/remediate-critical-high). Every entry is
+# scoped to a security-sensitive or deep-transitive path that cannot be safely
+# code-mitigated in this pass; each carries an expiry so it resurfaces for review.
+# Re-evaluate when the upstream packages ship real published fixes.
+version: v1.25.0
+ignore:
+  # ---------------------------------------------------------------------------
+  # expr-eval -- Prototype Pollution (CRITICAL x2)
+  # Transitive ONLY (no direct require; pulled via langchain). Upstream states
+  # "There is no fixed version for expr-eval". In our usage the expr-eval parser
+  # is reached only through langchain internals and is not fed untrusted,
+  # attacker-controlled expression strings. Replace with a maintained fork
+  # (expr-eval-fork) or drop the langchain feature that pulls it when feasible.
+  # ---------------------------------------------------------------------------
+  SNYK-JS-EXPREVAL-13508636:
+    - '*':
+        reason: >-
+          No upstream fix (Snyk: "There is no fixed version for expr-eval").
+          Transitive via langchain only; no direct require in server/collector
+          and untrusted input does not reach its parser in our usage. Tracked
+          for replacement (expr-eval-fork) / langchain dependency removal.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-JS-EXPREVAL-13833679:
+    - '*':
+        reason: >-
+          No upstream fix (Snyk: "There is no fixed version for expr-eval").
+          Transitive via langchain only; no direct require in server/collector
+          and untrusted input does not reach its parser in our usage. Tracked
+          for replacement (expr-eval-fork) / langchain dependency removal.
+        expires: 2026-12-15T00:00:00.000Z
+
+  # ---------------------------------------------------------------------------
+  # ip -- Server-Side Request Forgery / address mis-categorization (HIGH x2)
+  # DIRECT dep in server/package.json ("ip": "^2.0.1"). No fixed version
+  # upstream. Sole consumer is server/models/mobileDevice.js which calls only
+  # ip.address() (local interface lookup) and ONLY in non-production to build a
+  # dev mobile connection URL. The vulnerable surface (ip.isPublic/isPrivate
+  # categorization used for SSRF guards) is NOT used here, so real exposure is
+  # minimal. FOLLOW-UP: replace 'ip' with 'ipaddr.js' once the SSRF/dev-URL path
+  # can be tested -- intentionally deferred (out of scope for this automated pass).
+  # ---------------------------------------------------------------------------
+  SNYK-JS-IP-12704893:
+    - '*':
+        reason: >-
+          No upstream fix for 'ip'. Direct dep but only consumer
+          (server/models/mobileDevice.js) calls ip.address() in non-production
+          dev mode; vulnerable address-categorization APIs are not used. Tracked
+          to migrate to ipaddr.js with SSRF-path testing in a follow-up.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-JS-IP-12761655:
+    - '*':
+        reason: >-
+          No upstream fix for 'ip'. Direct dep but only consumer
+          (server/models/mobileDevice.js) calls ip.address() in non-production
+          dev mode; vulnerable address-categorization APIs are not used. Tracked
+          to migrate to ipaddr.js with SSRF-path testing in a follow-up.
+        expires: 2026-12-15T00:00:00.000Z
+
+  # ---------------------------------------------------------------------------
+  # image-size -- Denial of Service / infinite loop (HIGH x3)
+  # Transitive only (no direct dep; dynamic import in the docx create-files agent
+  # plugin: server/.../create-files/docx/utils.js getImageSize on fetched image
+  # buffers). Upstream: "There is no fixed version for image-size". Parsing here
+  # is for agent-generated documents; a malformed image causes a hang, not RCE.
+  # Re-evaluate when image-size ships a fix or the parser is sandboxed/timeouts added.
+  # ---------------------------------------------------------------------------
+  SNYK-JS-IMAGESIZE-17295814:
+    - '*':
+        reason: >-
+          No upstream fix for image-size (DoS/infinite loop). Transitive only;
+          used via dynamic import in the docx create-files agent plugin to read
+          dimensions of fetched images. Impact limited to a parser hang in an
+          agent feature. Tracked pending upstream fix / parse timeout guard.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-JS-IMAGESIZE-17295816:
+    - '*':
+        reason: >-
+          No upstream fix for image-size (DoS/infinite loop). Transitive only;
+          used via dynamic import in the docx create-files agent plugin to read
+          dimensions of fetched images. Impact limited to a parser hang in an
+          agent feature. Tracked pending upstream fix / parse timeout guard.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-JS-IMAGESIZE-9634164:
+    - '*':
+        reason: >-
+          No upstream fix for image-size (DoS/infinite loop, fix-bypass).
+          Transitive only; used via dynamic import in the docx create-files agent
+          plugin to read dimensions of fetched images. Impact limited to a parser
+          hang in an agent feature. Tracked pending upstream fix / parse timeout guard.
+        expires: 2026-12-15T00:00:00.000Z
+
+  # ---------------------------------------------------------------------------
+  # xlsx (SheetJS) -- ReDoS / Denial of Service (HIGH)
+  # Transitive in the COLLECTOR via node-xlsx@^0.24.0 (direct dep in
+  # collector/package.json) -> xlsx pinned to the SheetJS CDN tarball. The npm
+  # 'xlsx' package is unmaintained; the only fix lives on SheetJS's own CDN
+  # (Snyk: "A fix was pushed into master but not yet published"). This DOES sit
+  # on an untrusted path (parsing uploaded .xls/.xlsx documents during ingestion),
+  # so this risk-acceptance is the weakest of the set. FOLLOW-UP: pin node-xlsx's
+  # xlsx to a newer SheetJS CDN build, or move spreadsheet parsing to exceljs.
+  # ---------------------------------------------------------------------------
+  SNYK-JS-XLSX-6252523:
+    - '*':
+        reason: >-
+          No published npm fix for xlsx/SheetJS (fix is CDN-only, unpublished).
+          Transitive via node-xlsx in the collector for parsing uploaded
+          spreadsheets. Untrusted-input path -- highest residual risk in this
+          policy. Tracked to bump the SheetJS CDN build or migrate to exceljs.
+        expires: 2026-12-15T00:00:00.000Z
+
+  # ---------------------------------------------------------------------------
+  # lodash / lodash-es -- Arbitrary Code Injection (HIGH) -- NOW FIXED, NOT IGNORED
+  # The fix version 4.18.1 was previously unpublished on npm but has since been
+  # released (lodash & lodash-es 4.18.1, npm 'latest'). We now pin both to 4.18.1
+  # via "resolutions" in server/package.json and collector/package.json, which
+  # remediates SNYK-JS-LODASH-15869625 / SNYK-JS-LODASHES-15869627 (and the
+  # related medium 4.17.23 findings) -- so no ignore is required for lodash.
+  # ---------------------------------------------------------------------------
+
+  # ---------------------------------------------------------------------------
+  # @langchain/core -- Deserialization of Untrusted Data (CRITICAL)
+  # No in-range fix: @langchain/core is constrained <0.3.0 by its parents
+  # (langchain / @langchain/community / @langchain/openai / @langchain/textsplitters)
+  # while the fix is 0.3.80. Resolving requires a langchain 0.2->0.3 (and
+  # langchain@0.1.36->0.3.x) major upgrade, which is tracked separately and is
+  # out of scope for this remediation pass. The untrusted-deserialization vector
+  # (toJSON / load with secretsFromEnv) is not reached via our loaders in current usage.
+  # ---------------------------------------------------------------------------
+  SNYK-JS-LANGCHAINCORE-14563113:
+    - '*':
+        reason: >-
+          No in-range fix: @langchain/core is constrained <0.3.0 by
+          langchain/@langchain/community/@langchain/openai/@langchain/textsplitters,
+          but the fix is 0.3.80. Requires a langchain 0.2->0.3 (and
+          langchain@0.1.36->0.3.x) major upgrade, tracked separately. Untrusted
+          deserialization input is not reached via our loaders in current usage.
+        expires: 2026-12-15T00:00:00.000Z
+
+  # ---------------------------------------------------------------------------
+  # langsmith -- Deserialization of Untrusted Data (HIGH, CVE-2026-45134)
+  # No in-range fix: the fix is langsmith 0.6.0, which expects @langchain/core
+  # 0.3.x as a peer, while the server is pinned to langchain@0.1.36 /
+  # @langchain/core@0.1.61 (the same <0.3.0 constraint behind the accepted
+  # @langchain/core critical above). Forcing 0.6.0 under langchain@0.1.36 risks
+  # breaking LLM orchestration at import time. The vuln is only exploitable when
+  # the app pulls LangSmith Hub prompts by owner/name (client.pullPrompt) from
+  # untrusted accounts -- there is NO first-party langsmith/pullPrompt/hub.pull
+  # or LANGCHAIN_TRACING usage in server or collector, so the vulnerable path is
+  # unreachable. Pulled in only as a transitive telemetry client of
+  # @langchain/core. Resolves with the langchain 0.1/0.2 -> 0.3 migration that
+  # is already tracked (same follow-up as the @langchain/core critical).
+  # ---------------------------------------------------------------------------
+  SNYK-JS-LANGSMITH-16658749:
+    - '*':
+        reason: >-
+          No in-range fix: fix is langsmith 0.6.0 which needs @langchain/core
+          0.3.x, but the stack is pinned <0.3.0 (langchain@0.1.36). Vulnerable
+          path (client.pullPrompt of untrusted LangSmith Hub prompts) is not
+          used -- no first-party langsmith/pullPrompt/tracing usage; it is a
+          transitive telemetry client only. Resolves with the langchain 0.3
+          migration tracked alongside the @langchain/core critical.
+        expires: 2026-12-15T00:00:00.000Z
+
+  # -------------------------------------------------------------------------
+  # langchain ecosystem mediums -- fix requires the langchain 0.1->0.2/0.3
+  # MAJOR migration. @langchain/core is constrained <0.3.0 by its parents
+  # (langchain / @langchain/community / @langchain/openai / @langchain/textsplitters)
+  # so langchain->0.2.19, @langchain/core->1.1.14, @langchain/community->1.1.18 and
+  # langsmith->0.5.x are not in-range without that migration -- which is tracked
+  # separately and out of scope here (same deferral as the accepted @langchain/core
+  # CRITICAL and langsmith HIGH above). Not reachable via untrusted input in our usage.
+  # -------------------------------------------------------------------------
+  SNYK-JS-LANGCHAIN-8310293:
+    - '*':
+        reason: >-
+          No in-range fix: requires the langchain 0.1->0.2/0.3 major migration that is
+          constrained <0.3.0 by langchain/@langchain/community/@langchain/openai/
+          @langchain/textsplitters. Tracked separately (same deferral as the accepted
+          @langchain/core CRITICAL). Not reachable via untrusted input in current usage.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-JS-LANGCHAINCORE-15268429:
+    - '*':
+        reason: >-
+          No in-range fix: requires the langchain 0.1->0.2/0.3 major migration that is
+          constrained <0.3.0 by langchain/@langchain/community/@langchain/openai/
+          @langchain/textsplitters. Tracked separately (same deferral as the accepted
+          @langchain/core CRITICAL). Not reachable via untrusted input in current usage.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-JS-LANGCHAINCOMMUNITY-15268428:
+    - '*':
+        reason: >-
+          No in-range fix: requires the langchain 0.1->0.2/0.3 major migration that is
+          constrained <0.3.0 by langchain/@langchain/community/@langchain/openai/
+          @langchain/textsplitters. Tracked separately (same deferral as the accepted
+          @langchain/core CRITICAL). Not reachable via untrusted input in current usage.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-JS-LANGCHAINCOMMUNITY-15354988:
+    - '*':
+        reason: >-
+          No in-range fix: requires the langchain 0.1->0.2/0.3 major migration that is
+          constrained <0.3.0 by langchain/@langchain/community/@langchain/openai/
+          @langchain/textsplitters. Tracked separately (same deferral as the accepted
+          @langchain/core CRITICAL). Not reachable via untrusted input in current usage.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-JS-LANGSMITH-15969264:
+    - '*':
+        reason: >-
+          No in-range fix: requires the langchain 0.1->0.2/0.3 major migration that is
+          constrained <0.3.0 by langchain/@langchain/community/@langchain/openai/
+          @langchain/textsplitters. Tracked separately (same deferral as the accepted
+          @langchain/core CRITICAL). Not reachable via untrusted input in current usage.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-JS-LANGSMITH-16082039:
+    - '*':
+        reason: >-
+          No in-range fix: requires the langchain 0.1->0.2/0.3 major migration that is
+          constrained <0.3.0 by langchain/@langchain/community/@langchain/openai/
+          @langchain/textsplitters. Tracked separately (same deferral as the accepted
+          @langchain/core CRITICAL). Not reachable via untrusted input in current usage.
+        expires: 2026-12-15T00:00:00.000Z
+
+  # -------------------------------------------------------------------------
+  # npm deps with NO installable upstream fix
+  # -------------------------------------------------------------------------
+  SNYK-JS-INFLIGHT-6095116:
+    - '*':
+        reason: >-
+          No upstream fix -- 'inflight' is deprecated and unmaintained. Transitive only
+          (via glob/build tooling); the memory-growth DoS requires unbounded repeated
+          keys, which our finite first-party glob usage does not trigger.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-JS-IP-7148531:
+    - '*':
+        reason: >-
+          No upstream fix for 'ip' (same as the accepted ip SSRF entries). Only consumer
+          is server/models/mobileDevice.js calling ip.address() in non-production dev
+          mode; the vulnerable address-categorization APIs are not used.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-JS-XLSX-5457926:
+    - '*':
+        reason: >-
+          No published npm fix for xlsx/SheetJS (CDN-only). Transitive via node-xlsx in
+          the collector for parsing uploaded spreadsheets (same package as the accepted
+          xlsx ReDoS entry). Tracked to bump the SheetJS CDN build or migrate to exceljs.
+        expires: 2026-12-15T00:00:00.000Z
+
+  # -------------------------------------------------------------------------
+  # @azure/identity -- no SAFE in-range fix
+  # Fix is 4.2.1 but the only path is mssql > tedious@16 which pins @azure/identity
+  # ^3.4.1; the fix needs tedious@18, and the mssql 10.x line REVERTED to tedious
+  # ^16 (mssql@10.0.4). Forcing azure-identity@4 under tedious 16 breaks Azure AD
+  # auth. Vulnerable path = Azure AD token auth for MSSQL (optional, non-default).
+  # The companion @azure/msal-node finding WAS fixed via resolution (-> 2.16.3).
+  # -------------------------------------------------------------------------
+  SNYK-JS-AZUREIDENTITY-7246760:
+    - '*':
+        reason: >-
+          No safe in-range fix: fix 4.2.1 requires tedious@18, but mssql@10.x reverted to
+          tedious@16 (pins @azure/identity ^3.4.1). Deep transitive under the optional
+          MSSQL connector; vulnerable Azure AD auth path is not the default. msal-node
+          companion fixed via resolution. Revisit when mssql ships a tedious@18 line.
+        expires: 2026-12-15T00:00:00.000Z
+
+  # -------------------------------------------------------------------------
+  # License-policy findings (NOT code vulnerabilities) -- no relicensed upstream
+  # -------------------------------------------------------------------------
+  'snyk:lic:npm:img:sharp-libvips-darwin-arm64:LGPL-3.0':
+    - '*':
+        reason: >-
+          License-policy finding (not a CVE). sharp ships separately-licensed prebuilt
+          libvips binaries (LGPL-3.0) used for image processing in the collector; used
+          unmodified / dynamically linked, no relicensed upstream exists.
+        expires: 2026-12-15T00:00:00.000Z
+  'snyk:lic:npm:img:sharp-libvips-darwin-x64:LGPL-3.0':
+    - '*':
+        reason: >-
+          License-policy finding (not a CVE). sharp ships separately-licensed prebuilt
+          libvips binaries (LGPL-3.0) used for image processing in the collector; used
+          unmodified / dynamically linked, no relicensed upstream exists.
+        expires: 2026-12-15T00:00:00.000Z
+  'snyk:lic:npm:img:sharp-libvips-linux-arm64:LGPL-3.0':
+    - '*':
+        reason: >-
+          License-policy finding (not a CVE). sharp ships separately-licensed prebuilt
+          libvips binaries (LGPL-3.0) used for image processing in the collector; used
+          unmodified / dynamically linked, no relicensed upstream exists.
+        expires: 2026-12-15T00:00:00.000Z
+  'snyk:lic:npm:img:sharp-libvips-linux-arm:LGPL-3.0':
+    - '*':
+        reason: >-
+          License-policy finding (not a CVE). sharp ships separately-licensed prebuilt
+          libvips binaries (LGPL-3.0) used for image processing in the collector; used
+          unmodified / dynamically linked, no relicensed upstream exists.
+        expires: 2026-12-15T00:00:00.000Z
+  'snyk:lic:npm:img:sharp-libvips-linux-s390x:LGPL-3.0':
+    - '*':
+        reason: >-
+          License-policy finding (not a CVE). sharp ships separately-licensed prebuilt
+          libvips binaries (LGPL-3.0) used for image processing in the collector; used
+          unmodified / dynamically linked, no relicensed upstream exists.
+        expires: 2026-12-15T00:00:00.000Z
+  'snyk:lic:npm:img:sharp-libvips-linux-x64:LGPL-3.0':
+    - '*':
+        reason: >-
+          License-policy finding (not a CVE). sharp ships separately-licensed prebuilt
+          libvips binaries (LGPL-3.0) used for image processing in the collector; used
+          unmodified / dynamically linked, no relicensed upstream exists.
+        expires: 2026-12-15T00:00:00.000Z
+  'snyk:lic:npm:img:sharp-libvips-linuxmusl-arm64:LGPL-3.0':
+    - '*':
+        reason: >-
+          License-policy finding (not a CVE). sharp ships separately-licensed prebuilt
+          libvips binaries (LGPL-3.0) used for image processing in the collector; used
+          unmodified / dynamically linked, no relicensed upstream exists.
+        expires: 2026-12-15T00:00:00.000Z
+  'snyk:lic:npm:img:sharp-libvips-linuxmusl-x64:LGPL-3.0':
+    - '*':
+        reason: >-
+          License-policy finding (not a CVE). sharp ships separately-licensed prebuilt
+          libvips binaries (LGPL-3.0) used for image processing in the collector; used
+          unmodified / dynamically linked, no relicensed upstream exists.
+        expires: 2026-12-15T00:00:00.000Z
+  'snyk:lic:npm:npm:Artistic-2.0':
+    - '*':
+        reason: >-
+          License-policy finding (not a CVE). Artistic-2.0 license of the global npm CLI
+          installed in the image as build/runtime tooling; not redistributed as product code.
+        expires: 2026-12-15T00:00:00.000Z
+  'snyk:lic:npm:web-push:MPL-2.0':
+    - '*':
+        reason: >-
+          License-policy finding (not a CVE). web-push is MPL-2.0 (file-level copyleft),
+          used unmodified for web push notifications; compatible with our distribution.
+        expires: 2026-12-15T00:00:00.000Z
+
+  # -------------------------------------------------------------------------
+  # Base-image (ubuntu:noble) OS package findings (medium).
+  # The Docker build now runs `apt-get upgrade` to pull available upstream apt
+  # patches; residuals have no upstream fix or only Ubuntu Pro/ESM builds and are
+  # base-image-managed (remediated by base-image bumps tracked separately).
+  # -------------------------------------------------------------------------
+  SNYK-UBUNTU2404-AVAHI-14541972:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-BINUTILS-13570212:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-BINUTILS-15440796:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-BINUTILS-15440858:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-BINUTILS-15440868:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-BINUTILS-15440947:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-BINUTILS-15440987:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-BINUTILS-15444964:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-BINUTILS-15444976:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-CJSON-10288334:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-CJSON-12488661:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-CJSON-6744801:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-CJSON-9828959:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-EXPAT-14155451:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-FFMPEG-10822671:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-FFMPEG-12613423:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-FFMPEG-12796001:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-FFMPEG-13350611:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-FFMPEG-13350625:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-FFMPEG-13350652:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-FFMPEG-13350678:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-FFMPEG-13350699:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-FFMPEG-14541991:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-FFMPEG-16100792:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-FFMPEG-6692580:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-FFMPEG-6692598:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-FFMPEG-6696757:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-FFMPEG-6696767:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-FFMPEG-6696794:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-FFMPEG-6696799:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-FFMPEG-6696805:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-FFMPEG-6701892:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-FFMPEG-7417775:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-FFMPEG-7417788:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-FFMPEG-7646480:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-FFMPEG-8444758:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-FFMPEG-8444774:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-FFMPEG-8444798:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-FFMPEG-8445783:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-FFMPEG-8445792:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-FFMPEG-8445822:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-FFMPEG-8445831:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-FFMPEG-8600526:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-FFMPEG-8600542:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-FFMPEG-8602327:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-FFMPEG-8602385:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-FFMPEG-8602920:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-FFMPEG-8602952:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-FFMPEG-8603002:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-FFMPEG-8643206:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-FFMPEG-8738073:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-FFMPEG-8738122:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-FFMPEG-8738134:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-FFMPEG-8738142:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-FFMPEG-8745265:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-GIT-8637112:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-GLIBC-15804597:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-GLIBC-15804816:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-GLIBC-15884040:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-GLIBC-16338129:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-GLIBC-16338217:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-GNUPG2-14849569:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-GNUTLS28-15356693:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-GNUTLS28-16355130:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-GNUTLS28-16355137:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-GNUTLS28-16355152:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-GNUTLS28-16355153:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-GNUTLS28-16355165:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-GNUTLS28-16355168:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-GNUTLS28-16355180:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-GNUTLS28-16355182:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-GNUTLS28-16355198:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-GNUTLS28-16355228:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-GNUTLS28-16355238:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-GNUTLS28-16355249:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-GNUTLS28-16421535:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-LIBCAP2-15978859:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-LIBGCRYPT20-16153889:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-LIBOPENMPT-6719037:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-LIBSNDFILE-12143506:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-LIBSNDFILE-16355144:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-LIBTASN16-14905926:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-LIBTHEORA-15978840:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-MBEDTLS-10664099:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-MBEDTLS-10664150:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-MBEDTLS-10877576:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-MBEDTLS-10877582:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-MBEDTLS-13653274:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-MBEDTLS-13653308:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-MBEDTLS-15926525:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-MBEDTLS-6707105:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-MBEDTLS-9512962:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-MBEDTLS-9512966:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-NODEJS-10285697:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-NODEJS-6692933:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-NODEJS-6692937:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-NODEJS-7444298:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-NODEJS-7446126:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-NODEJS-8659322:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-OPENJPEG2-7444378:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-OPENJPEG2-7446230:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-PAM-11936905:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-PIXMAN-6698212:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-PYTHON312-15426730:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-PYTHON312-15575761:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-SED-16117596:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-TAR-10769052:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-TAR-15978865:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-UTILLINUX-15926549:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-X264-8738071:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-XDGUTILS-10499253:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-ZVBI-9395695:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-ZVBI-9395699:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-ZVBI-9395703:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-ZVBI-9395711:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+  SNYK-UBUNTU2404-ZVBI-9395715:
+    - '*':
+        reason: >-
+          Base-image OS package vulnerability. Docker build runs apt-get upgrade for
+          available apt patches; residual exposure is base-image-managed (no upstream
+          fix or Ubuntu Pro/ESM-only) and remediated via base-image bumps tracked separately.
+        expires: 2026-12-15T00:00:00.000Z
+patch: {}

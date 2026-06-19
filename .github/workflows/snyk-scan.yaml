@@ -1,0 +1,32 @@
+name: Snyk dependency scan
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - "server/**"
+      - "collector/**"
+      - "docker/Dockerfile"
+
+jobs:
+  snyk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install Snyk CLI
+        run: npm install -g snyk
+      - name: Install server deps
+        run: cd server && yarn install --frozen-lockfile
+      - name: Install collector deps
+        run: cd collector && PUPPETEER_SKIP_DOWNLOAD=true SHARP_IGNORE_GLOBAL_LIBVIPS=true yarn install --frozen-lockfile
+      - name: Snyk test (server + collector, high/critical gate)
+        env:
+          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+        run: |
+          cd server && snyk test --severity-threshold=high
+          cd ../collector && snyk test --severity-threshold=high

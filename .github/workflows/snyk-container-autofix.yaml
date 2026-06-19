@@ -1,0 +1,92 @@
+name: Snyk container autofix
+
+on:
+  workflow_dispatch:
+    inputs:
+      severity:
+        description: "Lowest severity to remediate"
+        default: "medium"
+        type: choice
+        options:
+          - low
+          - medium
+          - high
+          - critical
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: snyk-container-autofix
+  cancel-in-progress: false
+
+jobs:
+  autofix:
+    runs-on: [self-hosted, linux]
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SNYK_AUTOFIX_SEVERITY: ${{ inputs.severity }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: true
+
+      - name: Create fix branch
+        id: branch
+        run: |
+          base="$(git rev-parse HEAD)"
+          branch="security/snyk-autofix-${{ github.run_id }}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+          echo "branch=$branch" >> "$GITHUB_OUTPUT"
+
+      - name: Run Snyk container scan + Claude autofix loop
+        id: autofix
+        run: |
+          set +e
+          rm -rf scan/.autofix/lock   # clear any lock orphaned by a SIGKILLed prior run; the concurrency group guarantees no live holder
+          bash scan/snyk-autofix.sh
+          rc=$?
+          echo "exit=$rc" >> "$GITHUB_OUTPUT"
+          echo "Engine exited with code $rc"
+
+      - name: Open pull request if fixes were committed
+        run: |
+          base="${{ steps.branch.outputs.base }}"
+          branch="${{ steps.branch.outputs.branch }}"
+          if [ -z "$(git rev-list "$base"..HEAD)" ]; then
+            echo "No fix commits produced (scan clean or no committable change). Nothing to PR."
+            exit 0
+          fi
+          git push --set-upstream origin "$branch"
+          tail_log="$(tail -n 60 scan/.autofix/last-run.log 2>/dev/null || true)"
+          body="$(printf 'Automated Snyk container scan + Claude autofix.\n\nEngine exit code: %s (0=clean, 1=findings/budget remain, 2=tooling error)\n\nWorkflow run: %s/%s/actions/runs/%s\n\n<details><summary>scan/.autofix/last-run.log (tail)</summary>\n\n```\n%s\n```\n</details>\n' \
+            "${{ steps.autofix.outputs.exit }}" \
+            "${{ github.server_url }}" "${{ github.repository }}" "${{ github.run_id }}" \
+            "$tail_log")"
+          gh pr create \
+            --base "${{ github.ref_name }}" \
+            --head "$branch" \
+            --title "fix(security): snyk container autofix (run ${{ github.run_id }})" \
+            --body "$body"
+
+      - name: Warn if findings remain
+        if: ${{ steps.autofix.outputs.exit == '1' }}
+        run: |
+          echo "::warning::Snyk container autofix exited 1 — unaccepted vulnerabilities remain and were not fully auto-fixed (budget exhausted or no committable change). See scan/.autofix/last-run.log in this run; a PR was opened only if partial fixes were committed." >&2
+          {
+            echo "### ⚠️ Snyk container autofix: findings remain"
+            echo ""
+            echo "The scan engine exited \`1\` — unaccepted vulnerabilities remain and could not be fully auto-fixed in this run (budget exhausted or no committable change). Review the run log (\`scan/.autofix/last-run.log\`). If partial fixes were committed, a PR was opened."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Fail job on engine tooling error
+        if: ${{ steps.autofix.outputs.exit == '2' }}
+        run: |
+          echo "Snyk/tooling error (engine exit 2) — see scan/.autofix/last-run.log in the run." >&2
+          exit 1
