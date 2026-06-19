@@ -49,6 +49,7 @@ jobs:
         id: autofix
         run: |
           set +e
+          rm -rf scan/.autofix/lock   # clear any lock orphaned by a SIGKILLed prior run; the concurrency group guarantees no live holder
           bash scan/snyk-autofix.sh
           rc=$?
           echo "exit=$rc" >> "$GITHUB_OUTPUT"
@@ -73,6 +74,16 @@ jobs:
             --head "$branch" \
             --title "fix(security): snyk container autofix (run ${{ github.run_id }})" \
             --body "$body"
+
+      - name: Warn if findings remain
+        if: ${{ steps.autofix.outputs.exit == '1' }}
+        run: |
+          echo "::warning::Snyk container autofix exited 1 — unaccepted vulnerabilities remain and were not fully auto-fixed (budget exhausted or no committable change). See scan/.autofix/last-run.log in this run; a PR was opened only if partial fixes were committed." >&2
+          {
+            echo "### ⚠️ Snyk container autofix: findings remain"
+            echo ""
+            echo "The scan engine exited \`1\` — unaccepted vulnerabilities remain and could not be fully auto-fixed in this run (budget exhausted or no committable change). Review the run log (\`scan/.autofix/last-run.log\`). If partial fixes were committed, a PR was opened."
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Fail job on engine tooling error
         if: ${{ steps.autofix.outputs.exit == '2' }}

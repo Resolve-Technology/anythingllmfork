@@ -31,7 +31,7 @@ while [[ $# -gt 0 ]]; do
     --token)   TOKEN="${2:?--token requires a value}"; shift 2 ;;
     --version) RUNNER_VERSION="${2:?--version requires a value}"; shift 2 ;;
     --dir)     RUNNER_DIR="${2:?--dir requires a value}"; shift 2 ;;
-    -h|--help) sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '3,18p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Unknown argument: $1 (see --help)" >&2; exit 1 ;;
   esac
 done
