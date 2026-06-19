@@ -11,7 +11,8 @@
 # committed only once green. Then it re-scans. Repeats until the scan is clean or
 # the budget is exhausted.
 #
-# Normally launched detached by the post-commit hook, but safe to run by hand:
+# Driven by the "Snyk container autofix" GitHub Action (self-hosted runner),
+# but safe to run by hand:
 #   bash scan/snyk-autofix.sh
 #
 # Exit codes:
@@ -55,8 +56,7 @@ log "Autofix run started (severity≥$SEVERITY, max $MAX_ITERS iterations)"
 # ── Auth preflight ───────────────────────────────────────────────────────────
 # Snyk reads $SNYK_TOKEN from the environment automatically. Verify auth before
 # triggering a multi-GB Docker build that would only fail at the scan step.
-# (nohup preserves the env, so a SNYK_TOKEN exported in your shell reaches this
-# background run via: git commit -> post-commit hook -> runner.)
+# (On the self-hosted runner this comes from user ubuntu's snyk config / token.)
 if ! timeout 30 snyk whoami >/dev/null 2>&1; then
   log "Snyk is not authenticated."
   log "Set a token before committing, e.g.:  export SNYK_TOKEN=<your-token>"
@@ -94,8 +94,7 @@ run_scan() {
   return $?
 }
 
-# Auto-commit whatever Claude changed. Sets SNYK_AUTOFIX_RUNNING so the
-# post-commit hook spawned by this commit skips itself.
+# Auto-commit whatever Claude changed.
 commit_fixes() {
   local round="$1"
   # Stage modifications to tracked files (dependency manifests, lockfiles, .snyk,
@@ -111,7 +110,7 @@ commit_fixes() {
   if git diff --cached --quiet; then
     return 1   # nothing staged → Claude made no committable change
   fi
-  SNYK_AUTOFIX_RUNNING=1 git commit \
+  git commit \
     --no-verify \
     -m "fix(security): snyk container autofix + regression tests (round $round)" \
     -m "Automated by scan/snyk-autofix.sh from $RESULTS. Dependency fixes are" \

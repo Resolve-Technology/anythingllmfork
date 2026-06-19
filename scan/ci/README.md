@@ -4,7 +4,7 @@ The `.github/workflows/snyk-container-autofix.yaml` workflow runs on a
 **self-hosted runner** (this machine), manually from the Actions tab. It builds
 the AnythingLLM image, runs the Snyk container scan, and — when findings remain —
 runs the headless Claude fix loop (`scan/snyk-autofix.sh`), then opens a PR with
-the fixes. It replaces the old local `post-commit` hook.
+the fixes.
 
 ## Why self-hosted (and why user `ubuntu`)
 

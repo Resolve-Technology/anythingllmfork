@@ -1,5 +1,10 @@
 # Snyk container scan + Claude autofix on commit — Design
 
+> **Superseded (2026-06-19):** the `post-commit` hook trigger described here was
+> replaced by a manually-dispatched GitHub Action on a self-hosted runner. See
+> `2026-06-19-snyk-autofix-github-action-design.md`. The scan/fix/test-gate
+> engine below is unchanged.
+
 Date: 2026-06-18
 Branch: sec/remediate-critical-high
 
